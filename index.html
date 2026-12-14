@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Cek Komposisi</title>
+<meta name="description" content="Pindai barcode / QR BPOM untuk melihat komposisi makanan, minuman, kosmetik dan obat">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cek Komposisi">
+<style>
+  :root{
+    --bg:#f3f6f5; --card:#fff; --ink:#14201e; --mute:#5b6b68; --line:#dbe4e2;
+    --pri:#0f766e; --pri2:#0d9488; --priSoft:#e6f4f2;
+    --bad:#b42318; --badSoft:#fdecea; --ok:#1a7f37; --okSoft:#e8f5ec; --warn:#a15c00; --warnSoft:#fff4e0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:10;background:var(--pri);color:#fff;padding:14px 16px 0;padding-top:calc(14px + env(safe-area-inset-top))}
+  header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.2px}
+  header p{margin:2px 0 10px;font-size:12.5px;opacity:.85}
+  nav{display:flex;gap:2px;overflow-x:auto}
+  nav button{flex:1;min-width:76px;background:none;border:0;color:#cdeae6;font:600 13px system-ui;padding:10px 6px;border-bottom:3px solid transparent;cursor:pointer}
+  nav button.on{color:#fff;border-bottom-color:#fff}
+  main{max-width:640px;margin:0 auto;padding:14px 14px 90px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:12px;padding:13px 14px;font:600 15px system-ui;cursor:pointer;background:var(--pri);color:#fff}
+  .btn:active{transform:scale(.99)}
+  .btn.sec{background:var(--priSoft);color:var(--pri)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.red{background:var(--badSoft);color:var(--bad)}
+  .btn.sm{width:auto;padding:9px 12px;font-size:13.5px;border-radius:10px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .stack>*+*{margin-top:8px}
+  input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:15px system-ui;background:#fff;color:var(--ink)}
+  textarea{min-height:110px;resize:vertical}
+  label{display:block;font-size:12.5px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+  #reader{width:100%;border-radius:12px;overflow:hidden;background:#000;display:none;margin-top:10px}
+  #reader.on{display:block}
+  #fileReader{display:none}
+  .muted{color:var(--mute);font-size:13px}
+  .hidden{display:none!important}
+  .prod-head{display:flex;gap:12px;align-items:flex-start}
+  .prod-head img{width:84px;height:84px;object-fit:contain;border-radius:10px;background:#f6f6f6;border:1px solid var(--line);flex:none}
+  .prod-head h2{margin:0 0 2px;font-size:17px;line-height:1.3}
+  .badge{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--priSoft);color:var(--pri);margin:4px 4px 0 0}
+  .badge.gray{background:#eef1f0;color:var(--mute)}
+  .alert{border-radius:12px;padding:11px 12px;font-size:14px;margin:12px 0 0}
+  .alert.bad{background:var(--badSoft);color:var(--bad);border:1px solid #f5c2bd}
+  .alert.ok{background:var(--okSoft);color:var(--ok);border:1px solid #bfe3c9}
+  .alert.warn{background:var(--warnSoft);color:var(--warn);border:1px solid #f3d6a3}
+  h3{font-size:14px;margin:16px 0 6px;color:var(--pri);text-transform:uppercase;letter-spacing:.4px}
+  .ingr{white-space:pre-wrap;font-size:14.5px}
+  mark{background:#ffd5d0;color:var(--bad);border-radius:3px;padding:0 2px;font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:13px;padding:6px 10px;border-radius:99px;background:#eef1f0;border:1px solid var(--line)}
+  .chip.bad{background:var(--badSoft);color:var(--bad);border-color:#f5c2bd;font-weight:600}
+  .chip.tog{cursor:pointer;user-select:none}
+  .chip.tog.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td{padding:7px 4px;border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right;font-weight:600}
+  .list-item{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .list-item:last-child{border-bottom:0}
+  .list-item .t{flex:1;min-width:0}
+  .list-item .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .list-item img{width:42px;height:42px;object-fit:contain;border-radius:8px;background:#f6f6f6;flex:none}
+  .ph{width:42px;height:42px;border-radius:8px;background:var(--priSoft);display:flex;align-items:center;justify-content:center;flex:none;font-size:20px}
+  .spin{width:18px;height:18px;border:3px solid #cfe7e3;border-top-color:var(--pri);border-radius:50%;animation:s 0.8s linear infinite;display:inline-block;vertical-align:middle}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .score{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;color:#fff;font-weight:800;font-size:16px;margin-right:6px}
+  .modal{position:fixed;inset:0;background:rgba(10,20,18,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+  .sheet h2{margin:0 0 6px;font-size:18px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14201e;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:99;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  .progress{height:6px;background:#e5eeec;border-radius:99px;overflow:hidden;margin-top:8px}
+  .progress i{display:block;height:100%;width:0;background:var(--pri2);transition:width .2s}
+  a{color:var(--pri)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 Cek Komposisi</h1>
+  <p>Pindai barcode / QR BPOM makanan, minuman, kosmetik &amp; obat</p>
+  <nav>
+    <button data-tab="scan" class="on">Pindai</button>
+    <button data-tab="history">Riwayat</button>
+    <button data-tab="mine">Produk Saya</button>
+    <button data-tab="settings">Hindari</button>
+    <button data-tab="info">Info</button>
+  </nav>
+</header>
+
+<main>
+  <!-- PINDAI -->
+  <section id="tab-scan">
+    <div class="card stack">
+      <button class="btn" id="btnCam">📷 Pindai dengan Kamera</button>
+      <button class="btn sec" id="btnPhoto">🖼️ Pindai dari Foto / Galeri</button>
+      <input type="file" id="filePhoto" accept="image/*" class="hidden">
+      <div id="reader"></div>
+      <div id="fileReader"></div>
+      <button class="btn red hidden" id="btnStop">✖ Tutup Kamera</button>
+      <div class="row" style="margin-top:6px">
+        <input id="codeInput" inputmode="numeric" placeholder="Atau ketik nomor barcode…" style="flex:3">
+        <button class="btn sm" id="btnSearch" style="flex:1">Cari</button>
+      </div>
+      <div class="muted" id="scanHint">Arahkan kamera ke barcode (garis-garis) atau QR BPOM RI pada kemasan.</div>
+    </div>
+    <div id="result"></div>
+  </section>
+
+  <!-- RIWAYAT -->
+  <section id="tab-history" class="hidden">
+    <div class="card">
+      <div class="row" style="align-items:center;margin-bottom:6px">
+        <b style="flex:3">Riwayat Pindaian</b>
+        <button class="btn sm ghost" id="btnClearHist" style="flex:1">Hapus</button>
+      </div>
+      <div id="histList"></div>
+    </div>
+  </section>
+
+  <!-- PRODUK SAYA -->
+  <section id="tab-mine" class="hidden">
+    <div class="card">
+      <div class="row" style="align-items:center;margin-bottom:6px">
+        <b style="flex:3">Produk yang Saya Simpan</b>
+        <button class="btn sm" id="btnAddMine" style="flex:1">+ Tambah</button>
+      </div>
+      <div class="muted" style="margin-bottom:6px">Data produk yang tidak ada di database online. Tersimpan di HP ini dan bisa dibuka tanpa internet.</div>
+      <div id="mineList"></div>
+    </div>
+  </section>
+
+  <!-- HINDARI -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <b>Bahan yang Ingin Saya Hindari</b>
+      <div class="muted" style="margin:4px 0 10px">Pilih kelompok bahan. Aplikasi akan memberi peringatan merah jika bahan ini ditemukan di komposisi.</div>
+      <div class="chips" id="avoidChips"></div>
+      <label for="avoidCustom">Kata tambahan (pisahkan dengan koma)</label>
+      <input id="avoidCustom" placeholder="contoh: kayu manis, paraben, SLS">
+      <button class="btn" id="btnSaveAvoid" style="margin-top:12px">Simpan</button>
+    </div>
+  </section>
+
+  <!-- INFO -->
+  <section id="tab-info" class="hidden">
+    <div class="card">
+      <b>Cara kerja</b>
+      <p class="muted">Barcode hanya berisi <b>nomor produk</b>, bukan komposisinya. Aplikasi mencari nomor itu ke database terbuka <b>Open Food Facts</b> (makanan &amp; minuman), <b>Open Beauty Facts</b> (sabun, kosmetik) dan <b>Open Products Facts</b>. Jika produk belum terdaftar, gunakan <b>Baca Label (OCR)</b> untuk membaca teks komposisi dari foto kemasan, lalu simpan ke <b>Produk Saya</b>.</p>
+      <b>Obat &amp; QR BPOM</b>
+      <p class="muted">Obat umumnya tidak ada di database barcode publik. Pindai <b>QR BPOM RI</b> di kemasan untuk membuka data izin edar resmi, atau cek nomor registrasi (mis. DBL, DTL, MD, ML, NA) di situs Cek BPOM. Selalu ikuti aturan pakai di kemasan dan tanyakan ke apoteker atau dokter.</p>
+      <b>Catatan</b>
+      <p class="muted">Data dari database terbuka diisi oleh relawan dan bisa kurang lengkap atau sudah berubah. Untuk alergi berat, selalu baca label asli di kemasan.</p>
+      <div class="stack">
+        <button class="btn ghost" onclick="openUrl('https://cekbpom.pom.go.id/')">Buka Cek BPOM</button>
+        <button class="btn ghost" onclick="openUrl('https://id.openfoodfacts.org/')">Buka Open Food Facts</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+/* ---------- Penyimpanan aman ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2200); }
+function openUrl(u){ window.open(u, '_blank'); }
+
+/* ---------- Kelompok bahan yang dihindari ---------- */
+const AVOID_GROUPS = [
+  {id:'susu', label:'🥛 Susu / Laktosa', terms:['susu','milk','laktosa','lactose','whey','kasein','casein','keju','cheese','mentega','butter','krim','cream','en:milk']},
+  {id:'gluten', label:'🌾 Gandum / Gluten', terms:['gandum','terigu','wheat','gluten','barley','jelai','rye','malt','oat','en:gluten']},
+  {id:'kacang', label:'🥜 Kacang', terms:['kacang','peanut','almond','mete','cashew','hazelnut','walnut','kenari','pistachio','en:nuts','en:peanuts']},
+  {id:'telur', label:'🥚 Telur', terms:['telur','egg','albumin','en:eggs']},
+  {id:'kedelai', label:'🫘 Kedelai', terms:['kedelai','soy','soya','soybean','en:soybeans']},
+  {id:'seafood', label:'🦐 Seafood', terms:['udang','shrimp','ikan','fish','kepiting','crab','kerang','shellfish','cumi','en:crustaceans','en:fish','en:molluscs']},
+  {id:'wijen', label:'Wijen', terms:['wijen','sesame','en:sesame-seeds']},
+  {id:'babi', label:'🐖 Babi / Non-halal', terms:['babi','pork','lard','bacon','ham','gelatin babi']},
+  {id:'alkohol', label:'🍷 Alkohol', terms:['alkohol','alcohol','etanol','ethanol','rum','wine','mirin','angciu','arak']},
+  {id:'gelatin', label:'Gelatin', terms:['gelatin','gelatine']},
+  {id:'msg', label:'MSG / Penguat rasa', terms:['msg','mononatrium glutamat','monosodium glutamate','e621','penguat rasa','flavour enhancer']},
+  {id:'pewarna', label:'🎨 Pewarna sintetis', terms:['pewarna sintetis','tartrazin','tartrazine','e102','e110','e129','e133','sunset yellow','allura','ponceau','carmoisine','brilliant blue']},
+  {id:'pengawet', label:'Pengawet', terms:['pengawet','preservative','natrium benzoat','sodium benzoate','kalium sorbat','potassium sorbate','e211','e202','sulfit','sulphite','sulfite','bha','bht','tbhq','nitrit','nitrite','paraben']},
+  {id:'pemanis', label:'Pemanis buatan', terms:['aspartam','aspartame','sukralosa','sucralose','siklamat','cyclamate','sakarin','saccharin','asesulfam','acesulfame','e950','e951','e952','e954','e955']},
+  {id:'gula', label:'🍬 Gula tinggi', terms:['gula','sugar','sirup glukosa','glucose syrup','fruktosa','fructose','sukrosa','sucrose','dekstrosa','dextrose']},
+  {id:'sls', label:'🧴 SLS / Deterjen keras', terms:['sodium lauryl sulfate','sodium laureth sulfate','sls','sles','natrium lauril sulfat']},
+  {id:'pewangi', label:'🌸 Pewangi / Parfum', terms:['parfum','fragrance','pewangi','perfume','limonene','linalool','citral','geraniol']},
+];
+
+/* ---------- Kamus aditif (kode E) ---------- */
+const ADDITIVES = {
+  e100:'Kurkumin (pewarna kuning alami)', e101:'Riboflavin (pewarna)', e102:'Tartrazin (pewarna sintetis)', e110:'Sunset Yellow (pewarna sintetis)',
+  e120:'Karmin (pewarna dari serangga)', e122:'Karmoisin (pewarna sintetis)', e124:'Ponceau 4R (pewarna sintetis)', e129:'Allura Red (pewarna sintetis)',
+  e133:'Brilliant Blue (pewarna sintetis)', e141:'Klorofil tembaga (pewarna)', e150a:'Karamel (pewarna)', e150c:'Karamel amonia (pewarna)', e150d:'Karamel sulfit amonia (pewarna)',
+  e160a:'Beta-karoten (pewarna)', e160c:'Paprika ekstrak (pewarna)', e170:'Kalsium karbonat', e171:'Titanium dioksida (pewarna putih)',
+  e200:'Asam sorbat (pengawet)', e202:'Kalium sorbat (pengawet)', e211:'Natrium benzoat (pengawet)', e220:'Sulfur dioksida (pengawet)',
+  e223:'Natrium metabisulfit (pengawet)', e250:'Natrium nitrit (pengawet daging)', e260:'Asam asetat', e270:'Asam laktat', e282:'Kalsium propionat (pengawet roti)',
+  e290:'Karbon dioksida', e296:'Asam malat', e300:'Asam askorbat (vitamin C, antioksidan)', e301:'Natrium askorbat (antioksidan)', e306:'Tokoferol (vitamin E, antioksidan)',
+  e307:'Alfa-tokoferol (antioksidan)', e319:'TBHQ (antioksidan sintetis)', e320:'BHA (antioksidan sintetis)', e321:'BHT (antioksidan sintetis)',
+  e322:'Lesitin (pengemulsi)', e325:'Natrium laktat', e327:'Kalsium laktat', e330:'Asam sitrat (pengatur keasaman)', e331:'Natrium sitrat (pengatur keasaman)',
+  e332:'Kalium sitrat', e333:'Kalsium sitrat', e334:'Asam tartrat', e338:'Asam fosfat', e339:'Natrium fosfat', e340:'Kalium fosfat', e341:'Kalsium fosfat',
+  e401:'Natrium alginat (pengental)', e406:'Agar', e407:'Karagenan (pengental)', e410:'Gom kacang lokus (pengental)', e412:'Gom guar (pengental)',
+  e414:'Gom arab', e415:'Gom xanthan (pengental)', e418:'Gom gellan', e420:'Sorbitol (pemanis/humektan)', e422:'Gliserol', e440:'Pektin',
+  e450:'Difosfat (pengembang/penstabil)', e451:'Trifosfat', e452:'Polifosfat', e460:'Selulosa', e466:'CMC / Karboksimetil selulosa', e471:'Mono- & digliserida asam lemak (pengemulsi)',
+  e472e:'Ester DATEM (pengemulsi)', e475:'Ester poligliserol', e476:'PGPR (pengemulsi cokelat)', e481:'Natrium stearoil laktilat', e500:'Natrium karbonat / bikarbonat (pengembang)',
+  e501:'Kalium karbonat', e503:'Amonium karbonat (pengembang)', e504:'Magnesium karbonat', e508:'Kalium klorida', e509:'Kalsium klorida', e551:'Silikon dioksida (antikempal)',
+  e621:'MSG / Mononatrium glutamat (penguat rasa)', e627:'Dinatrium guanilat (penguat rasa)', e631:'Dinatrium inosinat (penguat rasa)', e635:'Dinatrium ribonukleotida (penguat rasa)',
+  e900:'Dimetilpolisiloksan (antibuih)', e903:'Lilin karnauba', e904:'Shellac', e950:'Asesulfam-K (pemanis buatan)', e951:'Aspartam (pemanis buatan)',
+  e952:'Siklamat (pemanis buatan)', e954:'Sakarin (pemanis buatan)', e955:'Sukralosa (pemanis buatan)', e960:'Steviol glikosida (pemanis stevia)',
+  e965:'Maltitol (pemanis)', e1400:'Dekstrin', e1412:'Pati modifikasi', e1414:'Pati modifikasi', e1422:'Pati modifikasi (pengental)', e1442:'Pati modifikasi'
+};
+function additiveName(tag){
+  const code = String(tag).replace(/^[a-z]{2}:/,'').toLowerCase();
+  if (ADDITIVES[code]) return code.toUpperCase()+' – '+ADDITIVES[code];
+  const m = code.match(/^e(\d+)([a-z]?)/);
+  if (m){
+    if (ADDITIVES['e'+m[1]+m[2]]) return code.toUpperCase()+' – '+ADDITIVES['e'+m[1]+m[2]];
+    if (ADDITIVES['e'+m[1]]) return code.toUpperCase()+' – '+ADDITIVES['e'+m[1]];
+  }
+  return code.toUpperCase();
+}
+const ALLERGEN_ID = {
+  'milk':'Susu','gluten':'Gluten','nuts':'Kacang pohon','peanuts':'Kacang tanah','eggs':'Telur','soybeans':'Kedelai','fish':'Ikan',
+  'crustaceans':'Udang/Kepiting','molluscs':'Kerang/Moluska','sesame-seeds':'Wijen','celery':'Seledri','mustard':'Mustard',
+  'sulphur-dioxide-and-sulphites':'Sulfit','lupin':'Lupin'
+};
+const allergenName = t => { const k = String(t).replace(/^[a-z]{2}:/,''); return ALLERGEN_ID[k] || k.replace(/-/g,' '); };
+
+/* ---------- Negara dari awalan barcode ---------- */
+function prefixCountry(code){
+  if (!/^\d{13}$/.test(code)) return '';
+  const p3 = +code.slice(0,3), p2 = +code.slice(0,2);
+  const map3 = {899:'Indonesia',955:'Malaysia',888:'Singapura',885:'Thailand',480:'Filipina',893:'Vietnam',884:'Kamboja',880:'Korea Selatan',
+    890:'India',896:'Pakistan',489:'Hong Kong',471:'Taiwan',628:'Arab Saudi',629:'Uni Emirat Arab',729:'Israel',869:'Turki',
+    500:'Inggris',501:'Inggris',509:'Inggris',520:'Yunani',539:'Irlandia',560:'Portugal',590:'Polandia',
+    800:'Italia',840:'Spanyol',870:'Belanda',871:'Belanda',872:'Belanda',873:'Belanda',874:'Belanda',875:'Belanda',876:'Belanda',877:'Belanda',878:'Belanda',879:'Belanda',
+    930:'Australia',931:'Australia',940:'Selandia Baru',789:'Brasil',790:'Brasil',750:'Meksiko',
+    760:'Swiss',761:'Swiss',762:'Swiss',763:'Swiss',764:'Swiss',765:'Swiss',766:'Swiss',767:'Swiss',768:'Swiss',769:'Swiss'};
+  if (map3[p3]) return map3[p3];
+  if (p3>=690 && p3<=699) return 'Tiongkok';
+  if (p2>=45 && p2<=49) return 'Jepang';
+  if (p2>=30 && p2<=37) return 'Prancis';
+  if (p2>=40 && p2<=44) return 'Jerman';
+  if (p2>=0 && p2<=13) return 'Amerika Serikat / Kanada';
+  if (p2>=54 && p2<=54) return 'Belgia / Luksemburg';
+  if (p2>=57 && p2<=57) return 'Denmark';
+  if (p2>=73 && p2<=73) return 'Swedia';
+  return '';
+}
+
+/* ---------- Pengaturan hindari ---------- */
+let avoid = store.get('ck_avoid', {groups:[], custom:[]});
+function renderAvoidChips(){
+  $('#avoidChips').innerHTML = AVOID_GROUPS.map(g =>
+    `<span class="chip tog ${avoid.groups.includes(g.id)?'on':''}" data-g="${g.id}">${esc(g.label)}</span>`).join('');
+  $('#avoidCustom').value = avoid.custom.join(', ');
+}
+$('#avoidChips').addEventListener('click', e => {
+  const c = e.target.closest('[data-g]'); if (!c) return;
+  c.classList.toggle('on');
+});
+$('#btnSaveAvoid').onclick = () => {
+  avoid.groups = [...document.querySelectorAll('#avoidChips .chip.on')].map(c => c.dataset.g);
+  avoid.custom = $('#avoidCustom').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  store.set('ck_avoid', avoid);
+  toast('Daftar bahan yang dihindari disimpan');
+  if (current) showProduct(current);
+};
+function activeTerms(){
+  const list = [];
+  AVOID_GROUPS.filter(g => avoid.groups.includes(g.id)).forEach(g => g.terms.forEach(t => list.push({t, g:g.label})));
+  avoid.custom.forEach(t => list.push({t, g:'Kata Anda: '+t}));
+  return list;
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function termRegex(t){
+  // batas kata kiri; kata pendek (<=3 huruf) wajib utuh agar "rum" tidak cocok dengan "serum"
+  const core = reEsc(t);
+  return t.length <= 3 ? new RegExp('(^|[^a-z0-9])('+core+')(?![a-z0-9])','gi') : new RegExp('(^|[^a-z0-9])('+core+')','gi');
+}
+function checkAvoid(p){
+  const terms = activeTerms();
+  if (!terms.length) return {active:false, hits:[]};
+  const hay = [p.ingredients||'', (p.allergens||[]).join(' '), (p.traces||[]).join(' '), (p.additives||[]).map(additiveName).join(' ')].join(' \n ').toLowerCase();
+  const hits = new Map();
+  terms.forEach(({t,g}) => {
+    if (t.startsWith('en:')) { if ((p.allergens||[]).includes(t) || (p.traces||[]).includes(t)) hits.set(g, (hits.get(g)||new Set()).add(allergenName(t))); return; }
+    termRegex(t).lastIndex = 0;
+    if (termRegex(t).test(hay)) hits.set(g, (hits.get(g)||new Set()).add(t));
+  });
+  return {active:true, hits:[...hits].map(([g,s]) => ({g, words:[...s]}))};
+}
+function highlight(text){
+  let html = esc(text);
+  const terms = activeTerms().map(x=>x.t).filter(t=>!t.startsWith('en:')).sort((a,b)=>b.length-a.length);
+  terms.forEach(t => { html = html.replace(termRegex(esc(t)), (m, pre, w) => pre + '<mark>' + w + '</mark>'); });
+  return html;
+}
+
+/* ---------- Pencarian produk ---------- */
+const FIELDS = 'code,product_name,product_name_id,product_name_en,generic_name,brands,quantity,image_front_url,image_url,ingredients_text,ingredients_text_id,ingredients_text_en,allergens_tags,traces_tags,additives_tags,nutriments,nutriscore_grade,nova_group,serving_size,categories,countries';
+const SOURCES = [
+  {name:'Open Food Facts', host:'world.openfoodfacts.org'},
+  {name:'Open Beauty Facts', host:'world.openbeautyfacts.org'},
+  {name:'Open Products Facts', host:'world.openproductsfacts.org'},
+];
+async function fetchJSON(url, ms=12000){
+  const ac = new AbortController(); const h = setTimeout(()=>ac.abort(), ms);
+  try{ const r = await fetch(url, {signal:ac.signal}); if (!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
+  finally{ clearTimeout(h); }
+}
+function normalize(prod, src){
+  return {
+    code: prod.code,
+    name: prod.product_name_id || prod.product_name || prod.product_name_en || prod.generic_name || '(Tanpa nama)',
+    brand: prod.brands || '', qty: prod.quantity || '',
+    image: prod.image_front_url || prod.image_url || '',
+    ingredients: prod.ingredients_text_id || prod.ingredients_text || prod.ingredients_text_en || '',
+    allergens: prod.allergens_tags || [], traces: prod.traces_tags || [], additives: prod.additives_tags || [],
+    nutr: prod.nutriments || {}, serving: prod.serving_size || '',
+    nutriscore: prod.nutriscore_grade || '', nova: prod.nova_group || '',
+    categories: prod.categories || '',
+    source: src.name, url: `https://${src.host}/product/${prod.code}`
+  };
+}
+let current = null;
+
+async function lookup(code){
+  code = String(code).trim();
+  stopCam();
+  $('#codeInput').value = code;
+  showTab('scan');
+  const R = $('#result');
+
+  // 1. Produk simpanan sendiri
+  const mine = store.get('ck_mine', {});
+  if (mine[code]) { const p = {...mine[code], source:'Produk Saya'}; addHistory(p); showProduct(p); return; }
+
+  R.innerHTML = `<div class="card"><span class="spin"></span> &nbsp;Mencari <b>${esc(code)}</b> di database…</div>`;
+  let netError = false;
+  for (const src of SOURCES){
+    try{
+      const d = await fetchJSON(`https://${src.host}/api/v2/product/${encodeURIComponent(code)}.json?lc=id&fields=${FIELDS}`);
+      if (d && d.status === 1 && d.product){
+        const p = normalize({...d.product, code}, src);
+        const cache = store.get('ck_cache', {}); cache[code] = p;
+        const keys = Object.keys(cache); if (keys.length > 300) delete cache[keys[0]];
+        store.set('ck_cache', cache);
+        addHistory(p); showProduct(p); return;
+      }
+    }catch(e){ netError = true; }
+  }
+  // 3. Cadangan offline
+  const cache = store.get('ck_cache', {});
+  if (cache[code]) { const p = {...cache[code], source: cache[code].source+' (tersimpan, offline)'}; showProduct(p); return; }
+  showNotFound(code, netError);
+}
+
+function showNotFound(code, netError){
+  current = null;
+  const ctry = prefixCountry(code);
+  $('#result').innerHTML = `
+    <div class="card">
+      <h2 style="margin:0 0 4px;font-size:17px">Produk belum ditemukan</h2>
+      <div class="muted">Barcode <b>${esc(code)}</b>${ctry ? ` · kode terdaftar di <b>${esc(ctry)}</b>` : ''}</div>
+      ${netError ? `<div class="alert warn">Tidak bisa terhubung ke internet / server database. Periksa koneksi lalu coba lagi.</div>` :
+        `<div class="alert warn">Produk ini belum ada di database terbuka. Ini umum untuk produk lokal dan obat.</div>`}
+      <h3>Pilihan</h3>
+      <div class="stack">
+        <button class="btn" onclick="ocrFlow('${esc(code)}')">📸 Baca Komposisi dari Foto Label</button>
+        <button class="btn sec" onclick="openEditor({code:'${esc(code)}'})">✍️ Isi Manual &amp; Simpan</button>
+        <button class="btn ghost" onclick="openUrl('https://cekbpom.pom.go.id/')">🏛️ Cek Izin Edar di BPOM</button>
+        ${netError ? `<button class="btn ghost" onclick="lookup('${esc(code)}')">🔄 Coba Lagi</button>` : ''}
+      </div>
+    </div>`;
+}
+
+function nutrRows(n){
+  const f = (k, unit, label, dec=1) => {
+    const v = n[k+'_100g']; if (v === undefined || v === null || v === '') return '';
+    return `<tr><td>${label}</td><td>${(+v).toFixed(dec).replace(/\.0$/,'')} ${unit}</td></tr>`;
+  };
+  return f('energy-kcal','kkal','Energi',0) + f('fat','g','Lemak total') + f('saturated-fat','g','  Lemak jenuh') +
+    f('carbohydrates','g','Karbohidrat') + f('sugars','g','  Gula') + f('fiber','g','Serat pangan') +
+    f('proteins','g','Protein') + f('salt','g','Garam') + (n['sodium_100g']!==undefined ? `<tr><td>Natrium</td><td>${Math.round(n['sodium_100g']*1000)} mg</td></tr>` : '');
+}
+const NS_COLOR = {a:'#038141',b:'#85bb2f',c:'#e6a700',d:'#ee8100',e:'#e63e11'};
+const NOVA_TXT = {1:'Tidak/minim diolah',2:'Bahan masak olahan',3:'Makanan olahan',4:'Ultra-proses'};
+
+function showProduct(p){
+  current = p;
+  const av = checkAvoid(p);
+  const ctry = prefixCountry(p.code);
+  let alertHtml = '';
+  if (av.active){
+    if (!p.ingredients && !(p.allergens||[]).length) alertHtml = `<div class="alert warn">⚠️ Komposisi belum tersedia, jadi tidak bisa dicek terhadap bahan yang Anda hindari.</div>`;
+    else if (av.hits.length) alertHtml = `<div class="alert bad"><b>⛔ Mengandung bahan yang Anda hindari:</b><br>${av.hits.map(h=>`• ${esc(h.g)} <span style="opacity:.8">(${esc(h.words.join(', '))})</span>`).join('<br>')}</div>`;
+    else alertHtml = `<div class="alert ok">✅ Tidak ditemukan bahan dari daftar yang Anda hindari.</div>`;
+  }
+  const nut = nutrRows(p.nutr||{});
+  const allergenChips = (p.allergens||[]).map(t => `<span class="chip bad">${esc(allergenName(t))}</span>`).join('');
+  const traceChips = (p.traces||[]).map(t => `<span class="chip">${esc(allergenName(t))}</span>`).join('');
+  const addList = (p.additives||[]).map(t => `<div class="chip" style="border-radius:10px;width:100%">${esc(additiveName(t))}</div>`).join('');
+
+  $('#result').innerHTML = `
+  <div class="card">
+    <div class="prod-head">
+      ${p.image ? `<img src="${esc(p.image)}" alt="" onerror="this.remove()">` : `<div class="ph" style="width:84px;height:84px;font-size:36px">📦</div>`}
+      <div>
+        <h2>${esc(p.name)}</h2>
+        <div class="muted">${esc([p.brand, p.qty].filter(Boolean).join(' · '))}</div>
+        <div class="muted">Barcode ${esc(p.code)}${ctry ? ' · '+esc(ctry) : ''}</div>
+        <span class="badge">${esc(p.source)}</span>
+      </div>
+    </div>
+    ${alertHtml}
+
+    <h3>Komposisi</h3>
+    ${p.ingredients ? `<div class="ingr">${highlight(p.ingredients)}</div>` :
+      `<div class="muted">Komposisi belum tercatat di database.</div>
+       <button class="btn sec" style="margin-top:8px" onclick="ocrFlow('${esc(p.code)}')">📸 Baca dari Foto Label</button>`}
+
+    ${allergenChips ? `<h3>Alergen</h3><div class="chips">${allergenChips}</div>` : ''}
+    ${traceChips ? `<h3>Mungkin mengandung</h3><div class="chips">${traceChips}</div>` : ''}
+    ${addList ? `<h3>Bahan tambahan (${(p.additives||[]).length})</h3><div class="stack">${addList}</div>` : ''}
+
+    ${(p.nutriscore && NS_COLOR[p.nutriscore]) || NOVA_TXT[p.nova] ? `<h3>Skor</h3><div>
+      ${p.nutriscore && NS_COLOR[p.nutriscore] ? `<div style="margin-bottom:6px"><span class="score" style="background:${NS_COLOR[p.nutriscore]}">${p.nutriscore.toUpperCase()}</span>Nutri-Score (A paling baik, E paling kurang)</div>` : ''}
+      ${NOVA_TXT[p.nova] ? `<div><span class="score" style="background:${['','#038141','#e6a700','#ee8100','#e63e11'][p.nova]}">${p.nova}</span>NOVA: ${NOVA_TXT[p.nova]}</div>` : ''}
+    </div>` : ''}
+
+    ${nut ? `<h3>Nilai gizi per 100 g/ml</h3><table>${nut}</table>${p.serving ? `<div class="muted" style="margin-top:4px">Takaran saji: ${esc(p.serving)}</div>`:''}` : ''}
+    ${p.notes ? `<h3>Catatan</h3><div class="ingr">${esc(p.notes)}</div>` : ''}
+
+    <div class="stack" style="margin-top:16px">
+      <button class="btn sec" onclick="openEditor(current)">${p.source==='Produk Saya' ? '✏️ Edit Data Saya' : '💾 Simpan / Koreksi ke Produk Saya'}</button>
+      ${p.ingredients ? `<button class="btn ghost" onclick="ocrFlow('${esc(p.code)}')">📸 Baca Ulang dari Foto Label</button>` : ''}
+      ${p.url ? `<button class="btn ghost" onclick="openUrl('${esc(p.url)}')">🌐 Lihat di ${esc(p.source.replace(/ \(.*\)$/,''))}</button>` : ''}
+    </div>
+  </div>`;
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ---------- Hasil pindaian ---------- */
+function handleDecoded(text){
+  text = String(text).trim();
+  if (navigator.vibrate) navigator.vibrate(80);
+  const digits = text.replace(/\s/g,'');
+  if (/^\d{8,14}$/.test(digits)) { lookup(digits); return; }
+  showQR(text);
+}
+function showQR(text){
+  current = null; stopCam();
+  const isUrl = /^https?:\/\//i.test(text);
+  const isBpom = /pom\.go\.id|bpom/i.test(text);
+  const reg = (text.match(/\b(MD|ML|DBL|DTL|DKL|DBI|DTI|GBL|GTL|NA|NB|NC|ND|NE|POM\s?(TR|TI|SD|QD|FF|SI|SL))\s?[\dA-Z]{6,16}\b/i) || [])[0];
+  $('#result').innerHTML = `
+    <div class="card">
+      <h2 style="margin:0 0 4px;font-size:17px">${isBpom ? '🏛️ QR Code BPOM RI' : '🔳 QR Code'}</h2>
+      <div class="muted" style="word-break:break-all">${esc(text)}</div>
+      ${isBpom ? `<div class="alert ok">Ini QR resmi BPOM. Buka untuk melihat data izin edar (nama produk, nomor registrasi, pendaftar, masa berlaku). Cocok juga untuk mengecek <b>obat</b>.</div>` : ''}
+      ${reg ? `<div class="alert warn">Nomor registrasi terdeteksi: <b>${esc(reg)}</b></div>` : ''}
+      <div class="stack" style="margin-top:12px">
+        ${isUrl ? `<button class="btn" onclick="openUrl('${esc(text)}')">Buka Tautan</button>` : ''}
+        ${!isUrl || reg ? `<button class="btn sec" onclick="copyAndOpenBpom('${esc(reg || text)}')">Cari di Cek BPOM</button>` : ''}
+        <button class="btn ghost" onclick="ocrFlow('')">📸 Baca Komposisi dari Foto Label</button>
+      </div>
+    </div>`;
+  addHistory({code:text.slice(0,60), name: isBpom ? 'QR BPOM' : 'QR Code', source:'QR', qr:text});
+}
+function copyAndOpenBpom(t){
+  try{ navigator.clipboard && navigator.clipboard.writeText(t); toast('Nomor disalin, tempel di kolom pencarian'); }catch(e){}
+  openUrl('https://cekbpom.pom.go.id/');
+}
+
+/* ---------- Kamera & foto ---------- */
+let scanner = null, camOn = false;
+function getScanner(){
+  if (typeof Html5Qrcode === 'undefined') { toast('Pemindai belum termuat. Periksa internet atau ketik barcode manual.'); return null; }
+  if (!scanner){
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('reader', {
+      verbose:false,
+      formatsToSupport:[F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.QR_CODE, F.CODE_128, F.CODE_39, F.ITF, F.DATA_MATRIX],
+      experimentalFeatures:{useBarCodeDetectorIfSupported:true}
+    });
+  }
+  return scanner;
+}
+$('#btnCam').onclick = async () => {
+  const s = getScanner(); if (!s) return;
+  if (camOn) return;
+  $('#reader').classList.add('on'); $('#btnStop').classList.remove('hidden');
+  $('#result').innerHTML = '';
+  try{
+    await s.start({facingMode:'environment'},
+      {fps:12, qrbox:(w,h)=>({width:Math.floor(w*0.85), height:Math.floor(Math.min(h, w)*0.5)}), aspectRatio:1.333},
+      txt => { if (camOn) handleDecoded(txt); }, () => {});
+    camOn = true;
+  }catch(e){
+    $('#reader').classList.remove('on'); $('#btnStop').classList.add('hidden');
+    toast('Kamera tidak bisa dibuka. Izinkan akses kamera, atau gunakan foto.');
+  }
+};
+async function stopCam(){
+  if (scanner && camOn){ camOn = false; try{ await scanner.stop(); }catch(e){} }
+  $('#reader').classList.remove('on'); $('#btnStop').classList.add('hidden');
+}
+$('#btnStop').onclick = stopCam;
+
+$('#btnPhoto').onclick = () => $('#filePhoto').click();
+$('#filePhoto').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  await stopCam();
+  if (typeof Html5Qrcode === 'undefined') { toast('Pemindai belum termuat'); return; }
+  $('#result').innerHTML = `<div class="card"><span class="spin"></span> &nbsp;Membaca barcode dari foto…</div>`;
+  const F = Html5QrcodeSupportedFormats;
+  const fileScanner = new Html5Qrcode('fileReader', {verbose:false, formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.QR_CODE,F.CODE_128,F.ITF,F.DATA_MATRIX], experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  try{
+    const txt = await fileScanner.scanFile(f, false);
+    handleDecoded(txt);
+  }catch(err){
+    $('#result').innerHTML = `<div class="card"><b>Barcode tidak terbaca dari foto.</b>
+      <p class="muted">Tips: foto lurus, tidak silau, barcode memenuhi sebagian besar foto. Atau ketik angka di bawah barcode secara manual.</p>
+      <button class="btn sec" onclick="$('#codeInput').focus()">Ketik Manual</button></div>`;
+  }finally{ try{ fileScanner.clear(); }catch(e){} }
+};
+$('#btnSearch').onclick = () => {
+  const v = $('#codeInput').value.trim();
+  if (!v) { toast('Masukkan nomor barcode'); return; }
+  handleDecoded(v);
+};
+$('#codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnSearch').click(); });
+
+/* ---------- OCR (baca teks label) ---------- */
+let tessLoading = null;
+function loadTesseract(){
+  if (window.Tesseract) return Promise.resolve();
+  if (!tessLoading) tessLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = res; s.onerror = () => { tessLoading = null; rej(new Error('load')); };
+    document.head.appendChild(s);
+  });
+  return tessLoading;
+}
+function extractComposition(txt){
+  const clean = txt.replace(/\r/g,'').replace(/[ \t]+/g,' ');
+  const start = clean.search(/(komposisi|bahan[- ]bahan|bahan|ingredients?|ingredien)\s*[:;.]?/i);
+  let part = start >= 0 ? clean.slice(start) : clean;
+  part = part.replace(/^(komposisi|bahan[- ]bahan|bahan|ingredients?|ingredien)\s*[:;.]?\s*/i,'');
+  const end = part.search(/(informasi nilai gizi|nutrition facts|takaran saji|cara penyimpanan|simpan di|diproduksi oleh|produksi:|exp\b|best before|baik digunakan)/i);
+  if (end > 20) part = part.slice(0, end);
+  return part.replace(/\n+/g,' ').replace(/\s{2,}/g,' ').trim().slice(0, 1500);
+}
+function ocrFlow(code){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    $('#result').innerHTML = `<div class="card"><b>📸 Membaca teks label…</b>
+      <div class="muted" id="ocrMsg">Menyiapkan pembaca teks (pertama kali butuh internet, ±10–20 MB)…</div>
+      <div class="progress"><i id="ocrBar"></i></div></div>`;
+    try{
+      await loadTesseract();
+      const r = await Tesseract.recognize(f, 'ind+eng', { logger: m => {
+        const bar = $('#ocrBar'), msg = $('#ocrMsg');
+        if (bar && m.progress != null) bar.style.width = Math.round(m.progress*100)+'%';
+        if (msg && m.status) msg.textContent = ({'recognizing text':'Mengenali teks…','loading language traineddata':'Mengunduh data bahasa…','initializing api':'Menyiapkan…'}[m.status] || m.status);
+      }});
+      const comp = extractComposition(r.data.text || '');
+      const base = (current && current.code === code) ? {...current} : {code};
+      base.ingredients = comp;
+      openEditor(base, r.data.text);
+      if (current && current.code === code) showProduct(current); else if (code) showNotFound(code, false); else $('#result').innerHTML='';
+    }catch(e){
+      $('#result').innerHTML = `<div class="card"><b>Gagal membaca teks.</b><p class="muted">Pastikan ada koneksi internet saat pertama kali memakai fitur ini, dan foto label cukup terang serta tajam.</p></div>`;
+    }
+  };
+  inp.click();
+}
+
+/* ---------- Editor Produk Saya ---------- */
+function openEditor(p, rawOcr){
+  p = p || {};
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="sheet">
+    <h2>${p.code && store.get('ck_mine',{})[p.code] ? 'Edit Produk Saya' : 'Simpan ke Produk Saya'}</h2>
+    ${rawOcr != null ? `<div class="alert warn" style="margin-top:4px">Hasil baca otomatis bisa salah eja. Periksa dan rapikan sebelum disimpan.</div>` : ''}
+    <label>Nomor barcode</label><input id="eCode" inputmode="numeric" value="${esc(p.code||'')}">
+    <label>Nama produk</label><input id="eName" value="${esc(p.name && p.name!=='(Tanpa nama)' ? p.name : '')}">
+    <label>Merek</label><input id="eBrand" value="${esc(p.brand||'')}">
+    <label>Isi / ukuran</label><input id="eQty" value="${esc(p.qty||'')}" placeholder="mis. 120 g">
+    <label>Komposisi</label><textarea id="eIngr" style="min-height:140px">${esc(p.ingredients||'')}</textarea>
+    <button class="btn ghost sm" id="eOcr" style="margin-top:6px">📸 Isi komposisi dari foto</button>
+    ${rawOcr ? `<details style="margin-top:8px"><summary class="muted">Lihat seluruh teks hasil baca</summary><div class="ingr muted" style="font-size:12.5px">${esc(rawOcr)}</div></details>` : ''}
+    <label>Catatan (izin BPOM, aturan pakai, dll.)</label><textarea id="eNotes" style="min-height:70px">${esc(p.notes||'')}</textarea>
+    <div class="row" style="margin-top:14px">
+      <button class="btn ghost" id="eCancel">Batal</button>
+      <button class="btn" id="eSave">Simpan</button>
+    </div>
+    ${p.code && store.get('ck_mine',{})[p.code] ? `<button class="btn red" id="eDel" style="margin-top:8px">Hapus dari Produk Saya</button>` : ''}
+  </div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  m.addEventListener('click', e => { if (e.target === m) close(); });
+  m.querySelector('#eCancel').onclick = close;
+  m.querySelector('#eOcr').onclick = () => {
+    const keep = collect(); close(); current = keep.code ? {...(current||{}), ...keep} : current;
+    ocrFlow(keep.code || '');
+  };
+  function collect(){
+    return {
+      code: m.querySelector('#eCode').value.trim(),
+      name: m.querySelector('#eName').value.trim() || '(Tanpa nama)',
+      brand: m.querySelector('#eBrand').value.trim(),
+      qty: m.querySelector('#eQty').value.trim(),
+      ingredients: m.querySelector('#eIngr').value.trim(),
+      notes: m.querySelector('#eNotes').value.trim(),
+    };
+  }
+  m.querySelector('#eSave').onclick = () => {
+    const d = collect();
+    if (!d.code) d.code = 'manual-' + Date.now();
+    const keepExtra = (p && p.code === d.code) ? {image:p.image||'', allergens:p.allergens||[], traces:p.traces||[], additives:p.additives||[], nutr:p.nutr||{}, nutriscore:p.nutriscore||'', nova:p.nova||'', serving:p.serving||''} : {};
+    const rec = {...keepExtra, ...d, source:'Produk Saya', url:'', savedAt:Date.now()};
+    const mine = store.get('ck_mine', {}); mine[d.code] = rec; store.set('ck_mine', mine);
+    close(); toast('Tersimpan di Produk Saya'); renderMine(); showTab('scan'); showProduct(rec); addHistory(rec);
+  };
+  const del = m.querySelector('#eDel');
+  if (del) del.onclick = () => {
+    if (!confirm('Hapus produk ini dari Produk Saya?')) return;
+    const mine = store.get('ck_mine', {}); delete mine[p.code]; store.set('ck_mine', mine);
+    close(); toast('Dihapus'); renderMine(); $('#result').innerHTML='';
+  };
+}
+$('#btnAddMine').onclick = () => openEditor({});
+
+/* ---------- Riwayat & daftar ---------- */
+function addHistory(p){
+  let h = store.get('ck_hist', []);
+  h = h.filter(x => x.code !== p.code);
+  h.unshift({code:p.code, name:p.name, brand:p.brand||'', image:p.image||'', source:p.source, qr:p.qr||'', t:Date.now()});
+  store.set('ck_hist', h.slice(0, 100));
+}
+function itemHtml(x, act){
+  const d = new Date(x.t || x.savedAt || Date.now());
+  return `<div class="list-item" data-act="${act}" data-code="${esc(x.code)}">
+    ${x.image ? `<img src="${esc(x.image)}" alt="" onerror="this.outerHTML='<div class=ph>📦</div>'">` : `<div class="ph">${x.qr ? '🔳' : '📦'}</div>`}
+    <div class="t"><b>${esc(x.name || x.code)}</b><span class="muted">${esc([x.brand, x.code.length < 30 ? x.code : ''].filter(Boolean).join(' · '))}</span>
+      <div class="muted" style="font-size:12px">${esc(x.source||'')} · ${d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})} ${d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</div></div>
+    <span class="muted">›</span></div>`;
+}
+function renderHistory(){
+  const h = store.get('ck_hist', []);
+  $('#histList').innerHTML = h.length ? h.map(x => itemHtml(x,'hist')).join('') : `<div class="muted">Belum ada pindaian.</div>`;
+}
+function renderMine(){
+  const m = Object.values(store.get('ck_mine', {})).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+  $('#mineList').innerHTML = m.length ? m.map(x => itemHtml(x,'mine')).join('') : `<div class="muted">Belum ada produk tersimpan.</div>`;
+}
+document.addEventListener('click', e => {
+  const it = e.target.closest('.list-item'); if (!it) return;
+  const code = it.dataset.code;
+  if (it.dataset.act === 'hist'){
+    const h = store.get('ck_hist', []).find(x => x.code === code);
+    if (h && h.qr) { showTab('scan'); showQR(h.qr); return; }
+  }
+  lookup(code);
+});
+$('#btnClearHist').onclick = () => { if (confirm('Hapus semua riwayat?')) { store.set('ck_hist', []); renderHistory(); } };
+
+/* ---------- Tab ---------- */
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-'+t));
+  if (t !== 'scan') stopCam();
+  if (t === 'history') renderHistory();
+  if (t === 'mine') renderMine();
+  if (t === 'settings') renderAvoidChips();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+renderAvoidChips();
+
+/* ---------- PWA: service worker untuk mode offline ---------- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
